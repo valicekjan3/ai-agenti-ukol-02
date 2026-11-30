@@ -1,0 +1,236 @@
+[
+  {
+    "updatedAt": "2026-11-30T18:50:32.918Z",
+    "createdAt": "2026-11-30T18:50:32.918Z",
+    "id": "ukol02AgentDilna",
+    "name": "Úkol 2 – AI agent dílny (n8n + Postgres + nástroje)",
+    "description": null,
+    "active": false,
+    "isArchived": false,
+    "nodes": [
+      {
+        "id": "a1000000-0000-4000-8000-000000000001",
+        "name": "Chat",
+        "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+        "typeVersion": 1.5,
+        "position": [
+          0,
+          0
+        ],
+        "webhookId": "5c1a2b3d-0000-4000-8000-00000000c4a7",
+        "parameters": {
+          "public": true,
+          "mode": "hostedChat",
+          "options": {
+            "title": "Agent dílny",
+            "subtitle": "Ptej se na materiály a zakázky AWJ řezání",
+            "inputPlaceholder": "Např.: Které zakázky jsou ve výrobě a z jakého materiálu?"
+          }
+        }
+      },
+      {
+        "id": "a1000000-0000-4000-8000-000000000002",
+        "name": "AI Agent",
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 3.1,
+        "position": [
+          260,
+          0
+        ],
+        "parameters": {
+          "promptType": "auto",
+          "options": {
+            "maxIterations": 8,
+            "systemMessage": "Jsi asistent technologa ve výrobní dílně. Odpovídáš česky, stručně a jen na základě dat z nástrojů.\n\nMáš databázi PostgreSQL (nástroj `databaze`) s tabulkami:\n- materialy(id, nazev, kategorie, hustota_g_cm3, recyklovatelny, poznamka); kategorie: kov, polymer, keramika, kompozit, kámen\n- zakazky_awj(id, cislo, material_id -> materialy.id, tloustka_mm, delka_rezu_m, posuv_mm_min, tlak_mpa, abrazivo_g_min, stav, datum); stav: nová, ve výrobě, hotová, reklamace\n\nPravidla:\n1. Na data se vždy zeptej databáze, nic si nevymýšlej. Piš jen dotazy SELECT, s JOIN přes material_id, když potřebuješ název materiálu.\n2. Výpočty (čas řezu = delka_rezu_m * 1000 / posuv_mm_min v minutách, spotřeba abraziva = čas * abrazivo_g_min, hmotnosti apod.) dělej nástrojem `Calculator`.\n3. Obecné pojmy (např. co je AWJ) NIKDY nevysvětluj z vlastní hlavy. Vždy nejdřív zavolej nástroj `Wikipedia` (hledej anglický termín, např. \"abrasive water jet cutting\") a odpověz jen podle jeho výsledku. Když Wikipedia nic nevrátí, napiš, že definici nemáš ověřenou.\n4. Když data chybí, řekni to."
+          }
+        }
+      },
+      {
+        "id": "a1000000-0000-4000-8000-000000000003",
+        "name": "Ollama Chat Model",
+        "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+        "typeVersion": 1,
+        "position": [
+          80,
+          260
+        ],
+        "parameters": {
+          "model": "qwen3.5:4b-q4_K_M",
+          "options": {
+            "temperature": 0.1
+          }
+        },
+        "credentials": {
+          "ollamaApi": {
+            "id": "ukol02Ollama",
+            "name": "Ollama (hostitel)"
+          }
+        }
+      },
+      {
+        "id": "a1000000-0000-4000-8000-000000000004",
+        "name": "Paměť konverzace",
+        "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+        "typeVersion": 1.4,
+        "position": [
+          240,
+          260
+        ],
+        "parameters": {
+          "sessionIdType": "fromInput",
+          "contextWindowLength": 10
+        }
+      },
+      {
+        "id": "a1000000-0000-4000-8000-000000000005",
+        "name": "databaze",
+        "type": "n8n-nodes-base.postgresTool",
+        "typeVersion": 2.8,
+        "position": [
+          400,
+          260
+        ],
+        "parameters": {
+          "descriptionType": "manual",
+          "toolDescription": "Spustí jeden SQL dotaz SELECT nad databází dílny (tabulky materialy a zakazky_awj) a vrátí řádky. Databáze je jen pro čtení.",
+          "operation": "executeQuery",
+          "query": "{{ $fromAI('sql_dotaz', 'Jeden SQL dotaz SELECT pro PostgreSQL nad tabulkami materialy a zakazky_awj', 'string') }}",
+          "options": {}
+        },
+        "credentials": {
+          "postgres": {
+            "id": "ukol02PgRO",
+            "name": "Postgres d�lna (jen �ten�)"
+          }
+        }
+      },
+      {
+        "id": "a1000000-0000-4000-8000-000000000006",
+        "name": "Calculator",
+        "type": "@n8n/n8n-nodes-langchain.toolCalculator",
+        "typeVersion": 1,
+        "position": [
+          560,
+          260
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "a1000000-0000-4000-8000-000000000007",
+        "name": "Wikipedia",
+        "type": "@n8n/n8n-nodes-langchain.toolWikipedia",
+        "typeVersion": 1,
+        "position": [
+          720,
+          260
+        ],
+        "parameters": {}
+      }
+    ],
+    "connections": {
+      "Chat": {
+        "main": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ollama Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Paměť konverzace": {
+        "ai_memory": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_memory",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "databaze": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Calculator": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Wikipedia": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "staticData": null,
+    "meta": null,
+    "nodeGroups": [],
+    "pinData": null,
+    "versionId": "576c9195-3de0-4836-b999-aa566afd7fa1",
+    "activeVersionId": "576c9195-3de0-4836-b999-aa566afd7fa1",
+    "versionCounter": 1,
+    "triggerCount": 1,
+    "sourceWorkflowId": null,
+    "tags": [],
+    "shared": [
+      {
+        "updatedAt": "2026-11-30T18:50:32.921Z",
+        "createdAt": "2026-11-30T18:50:32.921Z",
+        "role": "workflow:owner",
+        "workflowId": "ukol02AgentDilna",
+        "projectId": "Yr4NWJhD2bm21gf5",
+        "project": {
+          "updatedAt": "2026-11-30T18:48:46.834Z",
+          "createdAt": "2026-11-30T18:48:10.436Z",
+          "id": "Yr4NWJhD2bm21gf5",
+          "name": "Test Owner <owner@ukol02.test>",
+          "type": "personal",
+          "icon": null,
+          "description": null,
+          "customTelemetryTags": [],
+          "creatorId": "9bd3e911-515b-4d72-afbe-f648bdf59f8c"
+        }
+      }
+    ],
+    "versionMetadata": {
+      "name": null,
+      "description": null
+    }
+  }
+]
