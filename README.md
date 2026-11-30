@@ -34,7 +34,9 @@ Schéma a data: [`db/init/01_schema_data.sql`](db/init/01_schema_data.sql).
 
 ## Spuštění
 
-Předpoklady: Docker Desktop, Ollama s modelem `qwen3.5:4b-q4_K_M` (nebo změň model v uzlu Ollama Chat Model).
+Předpoklady: Docker Desktop nebo Podman, Ollama s modelem `qwen3.5:4b-q4_K_M` (`ollama pull qwen3.5:4b-q4_K_M`, nebo změň model v uzlu Ollama Chat Model).
+
+**macOS:** stejné kroky; s Podmanem spouštěj `podman compose -p ukol02 up -d` a v credentials Ollama použij Base URL `http://host.containers.internal:11434` (s Docker Desktop zůstává `host.docker.internal`).
 
 1. `cp .env.example .env` a vyplň hesla a klíč.
 2. `docker compose -p ukol02 up -d`
